@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: universal-combo-finder
+    runtime: node
+    plan: free
+    buildCommand: npm --prefix server install && npm --prefix client install && npm --prefix server run build && npm --prefix client run build
+    startCommand: node server/dist/db/init.js && node server/dist/scripts/importCsv.js --if-empty && node server/dist/index.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PG_SSL
+        value: "true"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: universal-combo-db
+          property: connectionString
+      - key: PUBLIC_SITE_URL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: ADMIN_TOKEN_SECRET
+        generateValue: true
+
+databases:
+  - name: universal-combo-db
+    plan: free

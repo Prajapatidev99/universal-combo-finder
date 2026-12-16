@@ -1,0 +1,20 @@
+{
+  "name": "universal-combo-finder",
+  "version": "1.0.0",
+  "private": true,
+  "description": "High-speed Universal Mobile Display Combo compatibility finder",
+  "scripts": {
+    "install:all": "npm install && npm --prefix server install && npm --prefix client install",
+    "dev": "concurrently -n API,WEB -c white,gray \"npm --prefix server run dev\" \"npm --prefix client run dev\"",
+    "build": "npm --prefix server run build && npm --prefix client run build",
+    "start": "node scripts/start.mjs",
+    "test": "node --test scripts/security_and_tests.mjs",
+    "db:local": "node scripts/run_local_postgres.mjs",
+    "db:setup": "npm --prefix server run db:setup",
+    "import:csv": "npm --prefix server run import:csv"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "embedded-postgres": "^16.7.0-beta.2"
+  }
+}

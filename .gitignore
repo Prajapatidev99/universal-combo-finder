@@ -1,0 +1,11 @@
+node_modules/
+server/node_modules/
+server/dist/
+client/node_modules/
+client/dist/
+.local-pgdata/
+.env
+server/.env
+data/
+*.log
+*.tsbuildinfo

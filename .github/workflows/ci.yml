@@ -1,0 +1,76 @@
+name: CI Build & Security Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: universal_combo
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/universal_combo
+      ADMIN_PASSWORD: ci-test-admin-password
+      ADMIN_TOKEN_SECRET: ci-test-secret-key
+      PORT: 4000
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm run install:all
+
+      - name: Build server and client
+        run: npm run build
+
+      - name: Initialize PostgreSQL schema
+        run: node server/dist/db/init.js
+
+      - name: Start server and run CI security & API smoke checks
+        run: |
+          node server/dist/index.js &
+          SERVER_PID=$!
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:4000/api/health > /dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          node -e "(async()=>{
+            const assert = (await import('node:assert/strict')).default;
+            const h = await fetch('http://127.0.0.1:4000/api/health');
+            assert.equal(h.status, 200);
+            const r = await fetch('http://127.0.0.1:4000/robots.txt');
+            assert.equal(r.status, 200);
+            const off = await fetch('http://127.0.0.1:4000/api/offline-index');
+            assert.equal(off.status, 404);
+            const bot = await fetch('http://127.0.0.1:4000/api/search?q=a12', { headers: { 'User-Agent': 'curl/8.0.0' } });
+            assert.equal(bot.status, 403);
+            const unauth = await fetch('http://127.0.0.1:4000/api/admin/analytics');
+            assert.equal(unauth.status, 401);
+            const sqli = await fetch('http://127.0.0.1:4000/api/search?q=' + encodeURIComponent(\"' OR 1=1 --\"), { headers: { 'User-Agent': 'Mozilla/5.0' } });
+            assert.equal(sqli.status, 200);
+            console.log('CI smoke checks passed.');
+          })()"
+          kill $SERVER_PID
